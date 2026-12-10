@@ -135,13 +135,18 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private fun submitTypedMessage() {
         val typed = message.text.toString().trim()
         if (typed.isEmpty()) return
-        transcript.text = transcript.text.toString() + "\n\nتو: " + typed +
-            "\n\nرها: پیام ثبت شد. برای پاسخ هوشمند باید اتصال امن به سرویس گفت‌وگو در مرحلهٔ بعد اضافه شود."
+        appendConversation("\n\nتو: " + typed +
+            "\n\nرها: پیام ثبت شد. برای پاسخ هوشمند باید اتصال امن به سرویس گفت‌وگو در مرحلهٔ بعد اضافه شود.")
         message.text.clear()
         status.text = "پیامت در همین صفحه ثبت شد؛ پاسخ هوشمند هنوز فعال نیست."
     }
 
-    private fun appendConversation(text: String) {\n        transcript.append(text)\n        prefs.edit().putString("conversation", transcript.text.toString()).apply()\n    }\n\n    private fun startListening() {
+    private fun appendConversation(text: String) {
+        transcript.append(text)
+        prefs.edit().putString("conversation", transcript.text.toString()).apply()
+    }
+
+    private fun startListening() {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             status.text = "سرویس تشخیص گفتار روی این دستگاه در دسترس نیست."
             return
@@ -179,7 +184,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         ?.firstOrNull().orEmpty()
                     if (spoken.isNotBlank()) {
                         message.setText(spoken)
-                        transcript.text = transcript.text.toString() + "\n\nتو (گفتار): " + spoken
+                        appendConversation("\n\nتو (گفتار): " + spoken)
                         status.text = "گفتارت به متن تبدیل شد. برای ثبت پیام، دکمهٔ ثبت پیام را بزن."
                     } else {
                         status.text = "صدای روشنی دریافت نشد؛ دوباره تلاش کن."
