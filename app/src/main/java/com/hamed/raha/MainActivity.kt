@@ -22,6 +22,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
+import com.google.firebase.auth.FirebaseAuth
 import java.util.Locale
 
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
@@ -32,6 +35,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var speechRecognizer: SpeechRecognizer? = null
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
+    private var firebaseAuth: FirebaseAuth? = null
     private lateinit var transcript: TextView
     private lateinit var message: EditText
     private lateinit var listenButton: Button
@@ -52,6 +56,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         textToSpeech = TextToSpeech(this, this)
+        initializeFirebaseAuth()
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -159,13 +164,77 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         setContentView(page)
     }
 
+    private fun initializeFirebaseAuth() {
+        if (BuildConfig.FIREBASE_API_KEY.isBlank() ||
+            BuildConfig.FIREBASE_APP_ID.isBlank() ||
+            BuildConfig.FIREBASE_PROJECT_ID.isBlank()) return
+        try {
+            val options = FirebaseOptions.Builder()
+                .setApiKey(BuildConfig.FIREBASE_API_KEY)
+                .setApplicationId(BuildConfig.FIREBASE_APP_ID)
+                .setProjectId(BuildConfig.FIREBASE_PROJECT_ID)
+                .build()
+            val app = FirebaseApp.initializeApp(this, options, "raha")
+            firebaseAuth = FirebaseAuth.getInstance(app)
+        } catch (_: Exception) {
+            status.post { status.text = "تنظیمات ورود امن معتبر نیست." }
+        }
+    }
+
     private fun submitTypedMessage() {
         val typed = message.text.toString().trim()
         if (typed.isEmpty()) return
-        appendConversation("\n\nتو: " + typed +
-            "\n\nرها: پیام ثبت شد. برای پاسخ هوشمند باید اتصال امن به سرویس گفت‌وگو در مرحلهٔ بعد اضافه شود.")
+        appendConversation("\n\nتو: " + typed + "\n\nرها: در حال آماده‌سازی پاسخ…")
         message.text.clear()
-        status.text = "پیامت در همین صفحه ثبت شد؛ پاسخ هوشمند هنوز فعال نیست."
+        val baseUrl = BuildConfig.RAHA_API_BASE_URL.trim()
+        val auth = firebaseAuth
+        if (baseUrl.isBlank() || auth == null) {
+            appendConversation("\n\nرها: اتصال هوشمند هنوز پیکربندی نشده است. نشانی سرور و تنظیمات ورود فایربیس باید در نسخهٔ ساخت ثبت شوند.")
+            status.text = "اتصال هوشمند هنوز پیکربندی نشده است."
+            return
+        }
+        status.text = "در حال اتصال امن به رها…"
+        fun sendWithToken() {
+            val user = auth.currentUser
+            if (user == null) {
+                appendConversation("\n\nرها: ورود امن انجام نشد. تنظیمات ورود فایربیس را بررسی کن.")
+                status.text = "ورود امن ناموفق بود."
+                return
+            }
+            user.getIdToken(false).addOnSuccessListener { tokenResult ->
+                val token = tokenResult.token
+                if (token.isNullOrBlank()) {
+                    appendConversation("\n\nرها: دریافت مجوز امن ناموفق بود.")
+                    status.text = "دریافت مجوز امن ناموفق بود."
+                    return@addOnSuccessListener
+                }
+                ChatGateway.send(baseUrl, token, typed) { reply, error ->
+                    runOnUiThread {
+                        if (reply != null) {
+                            appendConversation("\n\nرها: " + reply)
+                            status.text = "پاسخ دریافت شد."
+                            if (ttsReady) textToSpeech?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "raha_reply")
+                        } else {
+                            appendConversation("\n\nرها: " + (error ?: "پاسخی دریافت نشد."))
+                            status.text = "دریافت پاسخ ناموفق بود."
+                        }
+                    }
+                }
+            }.addOnFailureListener {
+                appendConversation("\n\nرها: دریافت مجوز امن ناموفق بود.")
+                status.text = "دریافت مجوز امن ناموفق بود."
+            }
+        }
+        if (auth.currentUser != null) {
+            sendWithToken()
+        } else {
+            auth.signInAnonymously()
+                .addOnSuccessListener { sendWithToken() }
+                .addOnFailureListener {
+                    appendConversation("\n\nرها: ورود اولیه انجام نشد. ورود ناشناس فایربیس باید فعال باشد.")
+                    status.text = "ورود اولیه ناموفق بود."
+                }
+        }
     }
 
     private fun clearConversation() {
