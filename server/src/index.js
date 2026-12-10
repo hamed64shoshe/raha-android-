@@ -21,7 +21,7 @@ app.use(helmet());
 app.use(express.json({ limit: "32kb" }));
 
 const MODEL = process.env.AI_MODEL || "gpt-4.1-mini";
-const AI_URL = process.env.AI_API_URL || "https://api.openai.com/v1/chat/completions";
+const AI_URL = "https://api.openai.com/v1/chat/completions";
 const MAX_MESSAGES = 30;
 const MAX_MESSAGE_CHARS = 8000;
 const WINDOW_MS = 60_000;
