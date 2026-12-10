@@ -13,7 +13,5 @@ services:
         sync: false
       - key: AI_API_KEY
         sync: false
-      - key: AI_API_URL
-        value: https://api.openai.com/v1/chat/completions
       - key: AI_MODEL
         value: gpt-4.1-mini
