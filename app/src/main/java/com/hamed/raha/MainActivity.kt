@@ -33,6 +33,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var message: EditText
     private lateinit var listenButton: Button
     private lateinit var status: TextView
+    private val prefs by lazy { getSharedPreferences("raha_memory", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,7 +75,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         page.addView(status, matchWidthWrap())
 
         transcript = TextView(this).apply {
-            text = "رها: سلام حامد. این نسخه می‌تواند صدای فارسی را دریافت کند و متن را با صدای دستگاه بخواند. پاسخ هوشمند هنوز به سرویس گفت‌وگو متصل نشده است."
+            text = prefs.getString("conversation", null) ?: "رها: سلام حامد. این نسخه می‌تواند صدای فارسی را دریافت کند و متن را با صدای دستگاه بخواند. پاسخ هوشمند هنوز به سرویس گفت‌وگو متصل نشده است."
             textSize = 17f
             setTextColor(ink)
             gravity = Gravity.RIGHT
@@ -140,7 +141,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         status.text = "پیامت در همین صفحه ثبت شد؛ پاسخ هوشمند هنوز فعال نیست."
     }
 
-    private fun startListening() {
+    private fun appendConversation(text: String) {\n        transcript.append(text)\n        prefs.edit().putString("conversation", transcript.text.toString()).apply()\n    }\n\n    private fun startListening() {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             status.text = "سرویس تشخیص گفتار روی این دستگاه در دسترس نیست."
             return
