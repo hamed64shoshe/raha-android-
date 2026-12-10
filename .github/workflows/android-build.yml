@@ -9,6 +9,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Check out source
+        uses: actions/checkout@v4
       - name: Check secure server JavaScript syntax
         uses: actions/setup-node@v4
         with:
@@ -18,8 +20,6 @@ jobs:
         run: |
           npm install --ignore-scripts
           npm run check
-      - name: Check out source
-        uses: actions/checkout@v4
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
