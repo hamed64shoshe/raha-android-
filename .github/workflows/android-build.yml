@@ -9,6 +9,15 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Check secure server JavaScript syntax
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Validate secure server
+        working-directory: server
+        run: |
+          npm install --ignore-scripts
+          npm run check
       - name: Check out source
         uses: actions/checkout@v4
       - name: Set up Java
