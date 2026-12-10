@@ -1,27 +1,47 @@
 package com.hamed.raha
 
+import android.Manifest
 import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import java.util.Locale
 
-class MainActivity : Activity() {
+class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val ink = Color.rgb(31, 42, 55)
     private val accent = Color.rgb(22, 125, 112)
+    private val requestAudioPermission = 101
+
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var textToSpeech: TextToSpeech? = null
+    private var ttsReady = false
+    private lateinit var transcript: TextView
+    private lateinit var message: EditText
+    private lateinit var listenButton: Button
+    private lateinit var status: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        textToSpeech = TextToSpeech(this, this)
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(28, 48, 28, 28)
+            setPadding(28, 32, 28, 28)
             setBackgroundColor(Color.rgb(247, 249, 248))
             layoutDirection = LinearLayout.LayoutDirection.RTL
         }
@@ -40,21 +60,35 @@ class MainActivity : Activity() {
             textSize = 18f
             setTextColor(ink)
             gravity = Gravity.CENTER
-            setPadding(0, 8, 0, 36)
+            setPadding(0, 8, 0, 20)
         }
         page.addView(subtitle, matchWidthWrap())
 
-        val welcome = TextView(this).apply {
-            text = "سلام حامد.\nمن رها هستم. این نسخهٔ اولیهٔ برنامه است.\n\nدر این مرحله صفحهٔ اصلی آماده شده؛ برای گفت‌وگوی هوشمند و امکانات صوتی، باید اتصال‌های لازم را در مرحله‌های بعد اضافه کنیم."
+        status = TextView(this).apply {
+            text = "آماده‌ام. برای صحبت، دکمهٔ میکروفن را بزن."
+            textSize = 14f
+            setTextColor(accent)
+            gravity = Gravity.CENTER
+            setPadding(8, 8, 8, 16)
+        }
+        page.addView(status, matchWidthWrap())
+
+        transcript = TextView(this).apply {
+            text = "رها: سلام حامد. این نسخه می‌تواند صدای فارسی را دریافت کند و متن را با صدای دستگاه بخواند. پاسخ هوشمند هنوز به سرویس گفت‌وگو متصل نشده است."
             textSize = 17f
             setTextColor(ink)
-            gravity = Gravity.CENTER
-            setPadding(18, 24, 18, 24)
+            gravity = Gravity.RIGHT
+            setPadding(18, 20, 18, 20)
             setBackgroundColor(Color.WHITE)
         }
-        page.addView(welcome, matchWidthWrap())
+        val transcriptScroll = ScrollView(this).apply {
+            addView(transcript)
+        }
+        page.addView(transcriptScroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
 
-        val message = EditText(this).apply {
+        message = EditText(this).apply {
             hint = "پیامت را اینجا بنویس"
             textSize = 16f
             minLines = 2
@@ -66,29 +100,133 @@ class MainActivity : Activity() {
         val messageParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = 28 }
+        ).apply { topMargin = 18 }
         page.addView(message, messageParams)
 
         val send = Button(this).apply {
-            text = "ارسال"
-            textSize = 16f
-            setTextColor(Color.WHITE)
-            setBackgroundColor(accent)
+            text = "ثبت پیام"
+            setOnClickListener { submitTypedMessage() }
+        }
+        page.addView(send, matchWidthWrap())
+
+        listenButton = Button(this).apply {
+            text = "شروع گفتار"
+            setOnClickListener { startListening() }
+        }
+        page.addView(listenButton, matchWidthWrap())
+
+        val speakButton = Button(this).apply {
+            text = "خواندن پاسخ با صدا"
             setOnClickListener {
-                val typed = message.text.toString().trim()
-                if (typed.isNotEmpty()) {
-                    welcome.text = "پیامت ثبت شد:\n\n$typed\n\nدر نسخهٔ فعلی هنوز پاسخ هوشمند فعال نشده است."
-                    message.text.clear()
+                val text = transcript.text.toString()
+                if (ttsReady) {
+                    textToSpeech?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "raha_reply")
+                } else {
+                    status.text = "موتور گفتار فارسی دستگاه هنوز آماده نیست."
                 }
             }
         }
-        val buttonParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = 12 }
-        page.addView(send, buttonParams)
+        page.addView(speakButton, matchWidthWrap())
 
         setContentView(page)
+    }
+
+    private fun submitTypedMessage() {
+        val typed = message.text.toString().trim()
+        if (typed.isEmpty()) return
+        transcript.text = transcript.text.toString() + "\n\nتو: " + typed +
+            "\n\nرها: پیام ثبت شد. برای پاسخ هوشمند باید اتصال امن به سرویس گفت‌وگو در مرحلهٔ بعد اضافه شود."
+        message.text.clear()
+        status.text = "پیامت در همین صفحه ثبت شد؛ پاسخ هوشمند هنوز فعال نیست."
+    }
+
+    private fun startListening() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            status.text = "سرویس تشخیص گفتار روی این دستگاه در دسترس نیست."
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), requestAudioPermission)
+            return
+        }
+        beginRecognition()
+    }
+
+    private fun beginRecognition() {
+        speechRecognizer?.destroy()
+        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).also { recognizer ->
+            recognizer.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) {
+                    status.text = "گوش می‌دهم؛ صحبت کن."
+                    listenButton.text = "در حال شنیدن…"
+                }
+                override fun onBeginningOfSpeech() {
+                    status.text = "صدایت دریافت می‌شود."
+                }
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() {
+                    status.text = "در حال تبدیل صدا به متن…"
+                    listenButton.text = "شروع گفتار"
+                }
+                override fun onError(error: Int) {
+                    status.text = "تشخیص گفتار کامل نشد. دوباره امتحان کن."
+                    listenButton.text = "شروع گفتار"
+                }
+                override fun onResults(results: Bundle?) {
+                    val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        ?.firstOrNull().orEmpty()
+                    if (spoken.isNotBlank()) {
+                        message.setText(spoken)
+                        transcript.text = transcript.text.toString() + "\n\nتو (گفتار): " + spoken
+                        status.text = "گفتارت به متن تبدیل شد. برای ثبت پیام، دکمهٔ ثبت پیام را بزن."
+                    } else {
+                        status.text = "صدای روشنی دریافت نشد؛ دوباره تلاش کن."
+                    }
+                    listenButton.text = "شروع گفتار"
+                }
+                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+        }
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fa-IR")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "fa-IR")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+        status.text = "در حال آماده‌سازی میکروفن…"
+        speechRecognizer?.startListening(intent)
+    }
+
+    override fun onInit(statusCode: Int) {
+        if (statusCode == TextToSpeech.SUCCESS) {
+            val result = textToSpeech?.setLanguage(Locale("fa", "IR"))
+            ttsReady = result != null &&
+                result != TextToSpeech.LANG_MISSING_DATA &&
+                result != TextToSpeech.LANG_NOT_SUPPORTED
+            if (!ttsReady) status.text = "صدای فارسی در موتور گفتار این دستگاه پشتیبانی نمی‌شود."
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == requestAudioPermission) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                beginRecognition()
+            } else {
+                status.text = "برای دریافت صدایت، اجازهٔ میکروفن لازم است."
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        speechRecognizer?.destroy()
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
+        super.onDestroy()
     }
 
     private fun matchWidthWrap() = LinearLayout.LayoutParams(
