@@ -94,7 +94,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         page.addView(status, matchWidthWrap())
 
         transcript = TextView(this).apply {
-            text = prefs.getString("conversation", null) ?: "رها: سلام حامد. این نسخه می‌تواند صدای فارسی را دریافت کند و متن را با صدای دستگاه بخواند. پاسخ هوشمند هنوز به سرویس گفت‌وگو متصل نشده است."
+            text = prefs.getString("conversation", null) ?: "رها: نسخهٔ اولیه آماده است. برای فعال‌شدن پاسخ هوشمند، تنظیمات امن سرور و فایربیس باید تکمیل شوند."
             textSize = 17f
             setTextColor(ink)
             gravity = Gravity.RIGHT
@@ -177,7 +177,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             val app = FirebaseApp.initializeApp(this, options, "raha")
             firebaseAuth = FirebaseAuth.getInstance(app)
         } catch (_: Exception) {
-            status.post { status.text = "تنظیمات ورود امن معتبر نیست." }
+            firebaseAuth = null
         }
     }
 
