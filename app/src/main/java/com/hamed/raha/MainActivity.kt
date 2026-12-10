@@ -2,6 +2,7 @@ package com.hamed.raha
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -123,6 +124,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         page.addView(send, matchWidthWrap())
 
+        val clearMemoryButton = Button(this).apply {
+            text = "پاک‌کردن گفت‌وگوها"
+            setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("پاک‌کردن حافظهٔ گفت‌وگو")
+                    .setMessage("همهٔ پیام‌های ذخیره‌شدهٔ این برنامه پاک شوند؟")
+                    .setNegativeButton("انصراف", null)
+                    .setPositiveButton("پاک‌کردن") { _, _ -> clearConversation() }
+                    .show()
+            }
+        }
+        page.addView(clearMemoryButton, matchWidthWrap())
+
         listenButton = Button(this).apply {
             text = "شروع گفتار"
             setOnClickListener { startListening() }
@@ -152,6 +166,12 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             "\n\nرها: پیام ثبت شد. برای پاسخ هوشمند باید اتصال امن به سرویس گفت‌وگو در مرحلهٔ بعد اضافه شود.")
         message.text.clear()
         status.text = "پیامت در همین صفحه ثبت شد؛ پاسخ هوشمند هنوز فعال نیست."
+    }
+
+    private fun clearConversation() {
+        prefs.edit().remove("conversation").apply()
+        transcript.text = "رها: حافظهٔ گفت‌وگو پاک شد."
+        status.text = "گفت‌وگوهای ذخیره‌شده پاک شدند."
     }
 
     private fun appendConversation(text: String) {
@@ -197,7 +217,6 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         ?.firstOrNull().orEmpty()
                     if (spoken.isNotBlank()) {
                         message.setText(spoken)
-                        appendConversation("\n\nتو (گفتار): " + spoken)
                         status.text = "گفتارت به متن تبدیل شد. برای ثبت پیام، دکمهٔ ثبت پیام را بزن."
                     } else {
                         status.text = "صدای روشنی دریافت نشد؛ دوباره تلاش کن."
