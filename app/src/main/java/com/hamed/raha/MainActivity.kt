@@ -43,7 +43,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(28, 32, 28, 28)
             setBackgroundColor(Color.rgb(247, 249, 248))
-            layoutDirection = LinearLayout.LayoutDirection.RTL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
 
         val title = TextView(this).apply {
@@ -94,7 +94,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             minLines = 2
             gravity = Gravity.TOP or Gravity.RIGHT
             setPadding(16, 14, 16, 14)
-            layoutDirection = LinearLayout.LayoutDirection.RTL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
             setBackgroundColor(Color.WHITE)
         }
         val messageParams = LinearLayout.LayoutParams(
