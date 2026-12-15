@@ -222,7 +222,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     status.text = "دریافت مجوز امن ناموفق بود."
                     return@addOnSuccessListener
                 }
-                ChatGateway.send(baseUrl, token, typed) { reply, error ->
+                ChatGateway.send(baseUrl, token, buildConversationMessages()) { reply, error ->
                     runOnUiThread {
                         if (reply != null) {
                             appendConversation("\n\nرها: " + reply)
@@ -249,6 +249,30 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     status.text = "ورود اولیه ناموفق بود."
                 }
         }
+    }
+
+    private fun buildConversationMessages(): org.json.JSONArray {
+        val result = org.json.JSONArray()
+        val entries = transcript.text.toString().split(Regex("\\n\\n(?=تو: |رها: )"))
+        entries.forEach { entry ->
+            val line = entry.trim()
+            when {
+                line.startsWith("تو:") -> {
+                    val content = line.removePrefix("تو:").trim()
+                    if (content.isNotEmpty()) result.put(org.json.JSONObject().put("role", "user").put("content", content))
+                }
+                line.startsWith("رها:") -> {
+                    val content = line.removePrefix("رها:").trim()
+                    if (content.isNotEmpty() && !content.contains("در حال آماده‌سازی پاسخ")) {
+                        result.put(org.json.JSONObject().put("role", "assistant").put("content", content))
+                    }
+                }
+            }
+        }
+        if (result.length() > 0 && result.optJSONObject(result.length() - 1)?.optString("role") == "user") {
+            return result
+        }
+        return result
     }
 
     private fun clearConversation() {
