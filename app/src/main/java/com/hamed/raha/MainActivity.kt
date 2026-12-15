@@ -161,7 +161,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         page.addView(speakButton, matchWidthWrap())
 
+        val setupVoiceButton = Button(this).apply {
+            text = "راه‌اندازی صدای فارسی"
+            setOnClickListener { openPersianVoiceSetup() }
+        }
+        page.addView(setupVoiceButton, matchWidthWrap())
+
         setContentView(page)
+    }
+
+    private fun openPersianVoiceSetup() {
+        try {
+            startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
+        } catch (_: Exception) {
+            status.text = "تنظیمات نصب صدای موتور گفتار در این دستگاه در دسترس نیست."
+        }
     }
 
     private fun initializeFirebaseAuth() {
@@ -208,7 +222,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     status.text = "دریافت مجوز امن ناموفق بود."
                     return@addOnSuccessListener
                 }
-                ChatGateway.send(baseUrl, token, typed) { reply, error ->
+                ChatGateway.send(baseUrl, token, buildConversationMessages()) { reply, error ->
                     runOnUiThread {
                         if (reply != null) {
                             appendConversation("\n\nرها: " + reply)
@@ -235,6 +249,33 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     status.text = "ورود اولیه ناموفق بود."
                 }
         }
+    }
+
+    private fun buildConversationMessages(): org.json.JSONArray {
+        val parsed = mutableListOf<org.json.JSONObject>()
+        val entries = transcript.text.toString().split(Regex("\\n\\n(?=تو: |رها: )"))
+        entries.forEach { entry ->
+            val line = entry.trim()
+            when {
+                line.startsWith("تو:") -> {
+                    val content = line.removePrefix("تو:").trim()
+                    if (content.isNotEmpty()) parsed.add(
+                        org.json.JSONObject().put("role", "user").put("content", content)
+                    )
+                }
+                line.startsWith("رها:") -> {
+                    val content = line.removePrefix("رها:").trim()
+                    val isPlaceholder = content.contains("در حال آماده‌سازی پاسخ")
+                    val isWelcome = content.startsWith("نسخهٔ اولیه آماده است.")
+                    val isClearNotice = content == "حافظهٔ گفت‌وگو پاک شد."
+                    if (content.isNotEmpty() && !isPlaceholder && !isWelcome && !isClearNotice) {
+                        parsed.add(org.json.JSONObject().put("role", "assistant").put("content", content))
+                    }
+                }
+            }
+        }
+        val recent = parsed.takeLast(30)
+        return org.json.JSONArray().apply { recent.forEach { put(it) } }
     }
 
     private fun clearConversation() {
@@ -286,7 +327,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         ?.firstOrNull().orEmpty()
                     if (spoken.isNotBlank()) {
                         message.setText(spoken)
-                        status.text = "گفتارت به متن تبدیل شد. برای ثبت پیام، دکمهٔ ثبت پیام را بزن."
+                        status.text = "پیامت دریافت شد؛ در حال ارسال…"
+                        submitTypedMessage()
                     } else {
                         status.text = "صدای روشنی دریافت نشد؛ دوباره تلاش کن."
                     }
@@ -312,7 +354,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             ttsReady = result != null &&
                 result != TextToSpeech.LANG_MISSING_DATA &&
                 result != TextToSpeech.LANG_NOT_SUPPORTED
-            if (!ttsReady) status.text = "صدای فارسی در موتور گفتار این دستگاه پشتیبانی نمی‌شود."
+            if (!ttsReady) {
+                status.text = "صدای فارسی نصب نیست. دکمهٔ راه‌اندازی صدای فارسی را بزن."
+            }
         }
     }
 

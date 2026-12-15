@@ -9,7 +9,7 @@ import java.util.concurrent.Executors
 object ChatGateway {
     private val executor = Executors.newSingleThreadExecutor()
 
-    fun send(baseUrl: String, idToken: String, userMessage: String, callback: (String?, String?) -> Unit) {
+    fun send(baseUrl: String, idToken: String, messages: JSONArray, callback: (String?, String?) -> Unit) {
         executor.execute {
             var connection: HttpURLConnection? = null
             try {
@@ -22,10 +22,7 @@ object ChatGateway {
                     setRequestProperty("Authorization", "Bearer $idToken")
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 }
-                val payload = JSONObject().put(
-                    "messages",
-                    JSONArray().put(JSONObject().put("role", "user").put("content", userMessage))
-                )
+                val payload = JSONObject().put("messages", JSONArray(messages.toString()))
                 connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
                 val code = connection.responseCode
                 val stream = if (code in 200..299) connection.inputStream else connection.errorStream
