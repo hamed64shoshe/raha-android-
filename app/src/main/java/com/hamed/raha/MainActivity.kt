@@ -161,7 +161,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         page.addView(speakButton, matchWidthWrap())
 
+        val setupVoiceButton = Button(this).apply {
+            text = "راه‌اندازی صدای فارسی"
+            setOnClickListener { openPersianVoiceSetup() }
+        }
+        page.addView(setupVoiceButton, matchWidthWrap())
+
         setContentView(page)
+    }
+
+    private fun openPersianVoiceSetup() {
+        try {
+            startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
+        } catch (_: Exception) {
+            status.text = "تنظیمات نصب صدای موتور گفتار در این دستگاه در دسترس نیست."
+        }
     }
 
     private fun initializeFirebaseAuth() {
@@ -286,7 +300,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         ?.firstOrNull().orEmpty()
                     if (spoken.isNotBlank()) {
                         message.setText(spoken)
-                        status.text = "گفتارت به متن تبدیل شد. برای ثبت پیام، دکمهٔ ثبت پیام را بزن."
+                        status.text = "پیامت دریافت شد؛ در حال ارسال…"
+                        submitTypedMessage()
                     } else {
                         status.text = "صدای روشنی دریافت نشد؛ دوباره تلاش کن."
                     }
@@ -312,7 +327,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             ttsReady = result != null &&
                 result != TextToSpeech.LANG_MISSING_DATA &&
                 result != TextToSpeech.LANG_NOT_SUPPORTED
-            if (!ttsReady) status.text = "صدای فارسی در موتور گفتار این دستگاه پشتیبانی نمی‌شود."
+            if (!ttsReady) {
+                status.text = "صدای فارسی نصب نیست. دکمهٔ راه‌اندازی صدای فارسی را بزن."
+            }
         }
     }
 
