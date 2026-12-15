@@ -252,27 +252,30 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun buildConversationMessages(): org.json.JSONArray {
-        val result = org.json.JSONArray()
+        val parsed = mutableListOf<org.json.JSONObject>()
         val entries = transcript.text.toString().split(Regex("\\n\\n(?=تو: |رها: )"))
         entries.forEach { entry ->
             val line = entry.trim()
             when {
                 line.startsWith("تو:") -> {
                     val content = line.removePrefix("تو:").trim()
-                    if (content.isNotEmpty()) result.put(org.json.JSONObject().put("role", "user").put("content", content))
+                    if (content.isNotEmpty()) parsed.add(
+                        org.json.JSONObject().put("role", "user").put("content", content)
+                    )
                 }
                 line.startsWith("رها:") -> {
                     val content = line.removePrefix("رها:").trim()
-                    if (content.isNotEmpty() && !content.contains("در حال آماده‌سازی پاسخ")) {
-                        result.put(org.json.JSONObject().put("role", "assistant").put("content", content))
+                    val isPlaceholder = content.contains("در حال آماده‌سازی پاسخ")
+                    val isWelcome = content.startsWith("نسخهٔ اولیه آماده است.")
+                    val isClearNotice = content == "حافظهٔ گفت‌وگو پاک شد."
+                    if (content.isNotEmpty() && !isPlaceholder && !isWelcome && !isClearNotice) {
+                        parsed.add(org.json.JSONObject().put("role", "assistant").put("content", content))
                     }
                 }
             }
         }
-        if (result.length() > 0 && result.optJSONObject(result.length() - 1)?.optString("role") == "user") {
-            return result
-        }
-        return result
+        val recent = parsed.takeLast(30)
+        return org.json.JSONArray().apply { recent.forEach { put(it) } }
     }
 
     private fun clearConversation() {
